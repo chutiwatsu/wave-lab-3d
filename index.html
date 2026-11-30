@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WaveLab 3D — ระบบจำลองการสอนเรื่องคลื่นครบวงจร</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">〰️</div>
+      <div>
+        <h1>WaveLab 3D</h1>
+        <span class="subtitle">ระบบจำลองการสอนเรื่องคลื่นครบวงจร</span>
+      </div>
+    </div>
+
+    <nav class="module-tabs" id="moduleTabs">
+      <button class="tab-btn active" data-module="mechanical1d">1. คลื่นกล & สมการ</button>
+      <button class="tab-btn" data-module="superposition">2. ซ้อนทับ & คลื่นนิ่ง</button>
+      <button class="tab-btn" data-module="ripple3d">3. ถาดคลื่น 3 มิติ</button>
+      <button class="tab-btn" data-module="fourier">4. ฟูเรียร์ & สเปกตรัม</button>
+      <button class="tab-btn" data-module="doppler">5. ดอปเพลอร์ & คลื่นกระแทก</button>
+      <button class="tab-btn" data-module="emwave">6. คลื่นแม่เหล็กไฟฟ้า</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="btnAudio" class="action-btn" title="เปิด/ปิดเสียงจำลอง">
+        <span id="audioIcon">🔇</span> <span id="audioLabel">เสียง: ปิด</span>
+      </button>
+      <button id="btnFormulas" class="action-btn" title="คลังสูตรคลื่นทั้งหมด">📐 คลังสูตร</button>
+      <button id="btnQuiz" class="action-btn accent" title="แบบฝึกหัดท้าทาย">🎯 โจทย์ท้าทาย</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- 3D Viewport -->
+    <section class="viewport-area">
+      <div id="canvasContainer" class="canvas-container"></div>
+
+      <!-- Floating Top-Left HUD: Live Equation & Concept Badge -->
+      <div class="hud-overlay top-left" id="hudEquation">
+        <div class="hud-badge" id="moduleTitleBadge">คลื่นกล 1 มิติ</div>
+        <div class="formula-box" id="liveFormula">y(x, t) = A sin(kx - ωt + φ)</div>
+        <div class="concept-note" id="conceptNote">ปรับค่าพารามิเตอร์ด้านขวาเพื่อสังเกตการเปลี่ยนแปลงของคลื่นแบบเรียลไทม์</div>
+      </div>
+
+      <!-- Floating Top-Right Viewport Tools -->
+      <div class="hud-overlay top-right">
+        <button id="btnResetCam" class="mini-btn" title="รีเซ็ตมุมกล้อง">🎥 รีเซ็ตกล้อง</button>
+        <button id="btnToggleOrtho" class="mini-btn" title="สลับมุมมอง 3D / 2D (Orthographic)">📐 มุมมอง 3D</button>
+        <button id="btnToggleGrid" class="mini-btn active" title="แสดง/ซ่อนแกนและตาราง">⊞ แกน/กริด</button>
+      </div>
+
+      <!-- Floating Bottom-Left Mini 2D Graph (for y-t, Spectrum, etc.) -->
+      <div class="mini-graph-card hidden" id="miniGraphCard">
+        <div class="mini-graph-header">
+          <span id="miniGraphTitle">กราฟการกระจัดเทียบเวลา y(t)</span>
+          <span id="miniGraphSub" class="mono">เซนเซอร์ x = 0.0 m</span>
+        </div>
+        <canvas id="miniGraphCanvas" width="320" height="120"></canvas>
+      </div>
+
+      <!-- Quiz Banner (when active) -->
+      <div class="quiz-banner hidden" id="quizBanner">
+        <div class="quiz-header">
+          <span class="quiz-tag" id="quizTag">ภารกิจที่ 1/5</span>
+          <button id="btnCloseQuiz" class="close-x">✕</button>
+        </div>
+        <p id="quizPrompt" class="quiz-prompt"></p>
+        <div class="quiz-footer">
+          <span id="quizFeedback" class="quiz-feedback"></span>
+          <div class="quiz-btns">
+            <button id="btnCheckQuiz" class="mini-btn primary">ตรวจคำตอบ</button>
+            <button id="btnNextQuiz" class="mini-btn hidden">ข้อถัดไป →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Playback Bar -->
+      <div class="playback-bar">
+        <button id="btnPlayPause" class="play-btn">⏸ หยุดชั่วคราว</button>
+        <button id="btnStep" class="mini-btn" title="เดินหน้าทีละเฟรม (0.05s)">⏭ ทีละขั้น</button>
+        <button id="btnResetTime" class="mini-btn" title="รีเซ็ตเวลา t = 0">↺ t = 0</button>
+        <div class="speed-control">
+          <label for="simSpeed">ความเร็วเวลา:</label>
+          <input type="range" id="simSpeed" min="0.1" max="2.5" step="0.1" value="1.0" />
+          <span id="simSpeedVal" class="mono">1.0x</span>
+        </div>
+        <div class="time-readout mono">t = <span id="timeVal">0.00</span> s</div>
+      </div>
+    </section>
+
+    <!-- Right Control & Telemetry Panel -->
+    <aside class="control-panel">
+      <div class="panel-scroll" id="controlsContainer">
+        <!-- Dynamic controls injected per module -->
+      </div>
+
+      <!-- Live Telemetry Readouts -->
+      <div class="telemetry-box" id="telemetryBox">
+        <h3>📊 ค่าที่คำนวณได้แบบเรียลไทม์</h3>
+        <div class="telemetry-grid" id="telemetryGrid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Formula Reference Modal -->
+  <div class="modal-backdrop hidden" id="formulaModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📐 คลังสูตรเรื่องคลื่นครบวงจร (Wave Physics & Math)</h2>
+        <button id="btnCloseModal" class="close-x">✕</button>
+      </div>
+      <div class="modal-body" id="formulaModalBody">
+        <div class="formula-grid">
+          <div class="f-card">
+            <h4>1. สมบัติพื้นฐานของคลื่น</h4>
+            <p class="f-math">v = f λ = λ / T = ω / k</p>
+            <p class="f-math">k = 2π / λ , &nbsp; ω = 2π f = 2π / T</p>
+            <p class="f-desc">อัตราเร็วคลื่นในเส้นเชือก: <b>v = √(T<sub>s</sub> / μ)</b></p>
+          </div>
+          <div class="f-card">
+            <h4>2. สมการคลื่นฮาร์มอนิก</h4>
+            <p class="f-math">y(x, t) = A sin(kx ∓ ωt + φ₀)</p>
+            <p class="f-math">v<sub>y,max</sub> = ωA , &nbsp; a<sub>y,max</sub> = ω²A</p>
+            <p class="f-desc">ความต่างเฟส: <b>Δφ = (2π / λ) Δx = 2π f Δt</b></p>
+          </div>
+          <div class="f-card">
+            <h4>3. การซ้อนทับ & คลื่นนิ่ง</h4>
+            <p class="f-math">y = 2A sin(kx) cos(ωt)</p>
+            <p class="f-desc">ฮาร์มอนิกในเชือกปลายตรึง 2 ข้าง: <b>f<sub>n</sub> = n (v / 2L)</b></p>
+            <p class="f-desc">บีตส์ (Beats): <b>f<sub>beat</sub> = |f₁ - f₂|</b></p>
+          </div>
+          <div class="f-card">
+            <h4>4. การหักเห & การแทรกสอด</h4>
+            <p class="f-math">sin θ₁ / sin θ₂ = v₁ / v₂ = λ₁ / λ₂ = n₂ / n₁</p>
+            <p class="f-desc">ปฏิบัพ (A): <b>|S₁P - S₂P| = nλ</b></p>
+            <p class="f-desc">บัพ (N): <b>|S₁P - S₂P| = (n - ½)λ</b></p>
+          </div>
+          <div class="f-card">
+            <h4>5. อนุกรมฟูเรียร์ (Fourier Series)</h4>
+            <p class="f-math">y(x,t) = Σ A<sub>n</sub> sin(nkx - nωt)</p>
+            <p class="f-desc">Square Wave: เฉพาะฮาร์มอนิกคี่ <b>A<sub>n</sub> ∝ 1/n</b></p>
+            <p class="f-desc">Sawtooth Wave: ทุกฮาร์มอนิก <b>A<sub>n</sub> ∝ 1/n</b></p>
+          </div>
+          <div class="f-card">
+            <h4>6. ดอปเพลอร์ & คลื่นแม่เหล็กไฟฟ้า</h4>
+            <p class="f-math">f' = f (v ± v<sub>o</sub>) / (v ∓ v<sub>s</sub>)</p>
+            <p class="f-desc">กรวยมัค (Mach Cone): <b>sin θ = v / v<sub>s</sub> = 1 / M</b></p>
+            <p class="f-desc">คลื่นแม่เหล็กไฟฟ้า: <b>E ⊥ B ⊥ c</b>, <b>c = fλ ≈ 3×10⁸ m/s</b></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
